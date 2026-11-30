@@ -1,0 +1,40 @@
+# Entorno local y secretos
+.env
+.env.*
+!.env.example
+!**/.env.example
+.envrc
+*.pem
+*.key
+*.p12
+
+# Docker Compose local
+docker-compose.override.yml
+docker-compose.override.yaml
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Logs y datos generados
+*.log
+logs/
+exfil.log/
+
+# Editores y sistemas operativos
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

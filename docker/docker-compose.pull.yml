@@ -1,0 +1,13 @@
+# Override OPCIONAL y TEMPORAL: da salida a Internet a los dos dind solo para
+# precargar imagenes de job (la red interna no tiene egress). Despues,
+# vuelve a levantar sin este fichero para recuperar el aislamiento total.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.pull.yml up -d dind dind-ci
+#   docker compose exec dind     docker pull alpine:3.21
+#   docker compose exec dind-ci  docker pull alpine:3.21
+#   docker compose up -d dind dind-ci     # sin override: vuelve al aislamiento
+services:
+  dind:
+    networks: [lab_internal, lab_edge]
+  dind-ci:
+    networks: [lab_internal, lab_edge]

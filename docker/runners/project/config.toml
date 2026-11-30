@@ -1,0 +1,23 @@
+# R1 - runner-project: plantilla para `gitlab-runner register --template-config`
+# Runner de PROYECTO, NO protegido, acepta trabajos sin tag, NO privilegiado.
+# Es el runner por defecto de los casos de ejecucion de pipeline.
+# (url/token los inyecta `register`; no se hardcodea ninguno aqui.)
+#
+# Los ajustes de tags / run-untagged / protected viven en el servidor con
+# tokens glrt-: al crear el runner en la UI marca "Run untagged jobs" y deja
+# "Protected" desmarcado.
+
+[[runners]]
+  name = "R1-runner-project"
+  executor = "docker"
+  # Nombre/IP que resuelven los contenedores de job (anidados en dind-ci,
+  # que no ven el DNS de compose). Debe coincidir con GITLAB_HOSTNAME.
+  clone_url = "http://gitlab.lab.local"
+  [runners.docker]
+    host = "tcp://dind-ci:2375"
+    image = "alpine:3.21"
+    privileged = false
+    pull_policy = ["if-not-present"]
+    disable_cache = true
+    extra_hosts = ["gitlab.lab.local:172.28.0.10", "exfil-receiver:172.28.0.20"]
+    volumes = ["/cache"]

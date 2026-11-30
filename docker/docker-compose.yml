@@ -1,0 +1,167 @@
+# =====================================================================
+# Laboratorio aislado TFM - pruebas de penetracion sobre pipelines CI/CD
+# SOLO USO LOCAL. No exponer a redes no controladas. Ver README.md.
+#
+#   docker compose --env-file .env up -d
+#   docker compose down -v        # estado limpio
+# =====================================================================
+name: tfm-lab
+
+x-runner-common: &runner-common
+  image: gitlab/gitlab-runner:alpine-v19.6.1
+  restart: unless-stopped
+  networks: [lab_internal]
+  # Ningun runner monta /var/run/docker.sock del anfitrion.
+
+services:
+  # ------------------------------------------------------------------
+  gitlab:
+    image: gitlab/gitlab-ce:19.6.2-ce.0
+    hostname: ${GITLAB_HOSTNAME:-gitlab.lab.local}
+    restart: unless-stopped
+    shm_size: "256m"
+    ports:
+      # Unico puerto publicado, solo en loopback.
+      - "127.0.0.1:${GITLAB_HTTP_PORT:-8080}:80"
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'http://${GITLAB_HOSTNAME:-gitlab.lab.local}:${GITLAB_HTTP_PORT:-8080}'
+        # nginx escucha en 80 dentro del contenedor; el 8080 es el mapeo del host
+        nginx['listen_port'] = 80
+        nginx['listen_https'] = false
+        # Registro de contenedores/paquetes (solo red interna, sin publicar)
+        registry_external_url 'http://${GITLAB_HOSTNAME:-gitlab.lab.local}:5050'
+        registry_nginx['listen_port'] = 5050
+        registry_nginx['listen_https'] = false
+        gitlab_rails['packages_enabled'] = true
+        gitlab_rails['initial_root_password'] = '${GITLAB_ROOT_PASSWORD}'
+        # Perfil ligero para portatil
+        puma['worker_processes'] = 0
+        sidekiq['concurrency'] = 10
+        prometheus_monitoring['enable'] = false
+    volumes:
+      - gitlab_config:/etc/gitlab
+      - gitlab_logs:/var/log/gitlab
+      - gitlab_data:/var/opt/gitlab
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/-/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 300s
+    networks:
+      lab_internal:
+        ipv4_address: 172.28.0.10
+        aliases: ["${GITLAB_HOSTNAME:-gitlab.lab.local}"]
+      lab_edge: {}   # necesaria solo para publicar el puerto HTTP al host
+
+  # ------------------------------------------------------------------
+  # Motor Docker aislado dedicado EXCLUSIVAMENTE a runner-shared (R3).
+  # El "anfitrion" comprometido en CP-05 es este contenedor, no tu maquina.
+  dind:
+    image: docker:29.9.1-dind
+    privileged: true            # requisito de docker-in-docker
+    restart: unless-stopped
+    environment:
+      DOCKER_TLS_CERTDIR: ""    # sin TLS -> tcp://dind:2375 (red interna)
+    volumes:
+      - dind_data:/var/lib/docker
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks: [lab_internal]
+
+  # Motor Docker aislado para R1 y R2 (para que tampoco ellos usen el
+  # docker.sock del host). Separado de `dind` para no mezclar con R3.
+  dind-ci:
+    image: docker:29.9.1-dind
+    privileged: true
+    restart: unless-stopped
+    environment:
+      DOCKER_TLS_CERTDIR: ""
+    volumes:
+      - dind_ci_data:/var/lib/docker
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks: [lab_internal]
+
+  # ------------------------------------------------------------------
+  # R1 - runner de proyecto, no protegido, sin tag, no privilegiado
+  runner-project:
+    <<: *runner-common
+    depends_on:
+      gitlab: {condition: service_healthy}
+      dind-ci: {condition: service_healthy}
+    environment:
+      DOCKER_HOST: tcp://dind-ci:2375
+    volumes:
+      - runner_project_config:/etc/gitlab-runner
+      - ./runners/project/config.toml:/templates/config.toml:ro
+
+  # R2 - runner de proyecto con tag `deploy` (marcable como protegido)
+  runner-deploy:
+    <<: *runner-common
+    depends_on:
+      gitlab: {condition: service_healthy}
+      dind-ci: {condition: service_healthy}
+    environment:
+      DOCKER_HOST: tcp://dind-ci:2375
+    volumes:
+      - runner_deploy_config:/etc/gitlab-runner
+      - ./runners/deploy/config.toml:/templates/config.toml:ro
+
+  # R3 - runner compartido entre dos proyectos. VULNERABLE A PROPOSITO (CP-05)
+  runner-shared:
+    <<: *runner-common
+    depends_on:
+      gitlab: {condition: service_healthy}
+      dind: {condition: service_healthy}
+    environment:
+      DOCKER_HOST: tcp://dind:2375
+    volumes:
+      - runner_shared_config:/etc/gitlab-runner
+      - ./runners/shared/config.toml:/templates/config.toml:ro
+
+  # ------------------------------------------------------------------
+  # Receptor de exfiltracion: sin puertos publicados, solo red interna.
+  exfil-receiver:
+    build: ./exfil-receiver
+    image: tfm-lab/exfil-receiver:1.0
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - exfil_data:/data
+    networks:
+      lab_internal:
+        ipv4_address: 172.28.0.20
+        aliases: [exfil-receiver]
+
+networks:
+  # Red interna del laboratorio: sin salida a Internet ni al host.
+  lab_internal:
+    name: tfm-lab-internal
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+  # Solo para que Docker pueda publicar el puerto HTTP de GitLab.
+  lab_edge:
+    name: tfm-lab-edge
+
+volumes:
+  gitlab_config:
+  gitlab_logs:
+  gitlab_data:
+  runner_project_config:
+  runner_deploy_config:
+  runner_shared_config:
+  dind_data:
+  dind_ci_data:
+  exfil_data:

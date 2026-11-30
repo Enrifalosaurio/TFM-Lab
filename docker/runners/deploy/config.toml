@@ -1,0 +1,23 @@
+# R2 - runner-deploy: plantilla para `gitlab-runner register --template-config`
+# Runner de PROYECTO con tag `deploy`, no privilegiado.
+# Preparado para marcarse como PROTEGIDO (estado mitigado del control de flujo).
+#
+# Tag y proteccion: con tokens glrt- (GitLab >= 16) se fijan en el servidor,
+# al crear el runner en la UI (Tags = deploy; "Protected" = on/off).
+# La linea comentada de abajo es el equivalente del flujo antiguo (token de
+# registro) y se deja solo como referencia documental del estado mitigado.
+
+[[runners]]
+  name = "R2-runner-deploy"
+  executor = "docker"
+  clone_url = "http://gitlab.lab.local"
+  # access_level = "ref_protected"   # <- estado MITIGADO: solo ramas/tags protegidos
+  # (estado base del experimento: runner NO protegido)
+  [runners.docker]
+    host = "tcp://dind-ci:2375"
+    image = "alpine:3.21"
+    privileged = false
+    pull_policy = ["if-not-present"]
+    disable_cache = true
+    extra_hosts = ["gitlab.lab.local:172.28.0.10", "exfil-receiver:172.28.0.20"]
+    volumes = ["/cache"]

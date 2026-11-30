@@ -1,0 +1,25 @@
+# R3 - runner-shared: plantilla para `gitlab-runner register --template-config`
+#
+# !!! CONFIGURACION DELIBERADAMENTE VULNERABLE - OBJETO DE ESTUDIO (CP-05) !!!
+# Runner COMPARTIDO entre dos proyectos, con `privileged = true`, lo que
+# permite a un job escapar del contenedor hacia su "anfitrion".
+# Contencion: el anfitrion NO es tu maquina. El daemon es el servicio `dind`
+# del laboratorio (tcp://dind:2375, red interna). Una escapada solo compromete
+# ese contenedor. NUNCA sustituyas `host` por /var/run/docker.sock del host.
+#
+# Compartir entre dos proyectos: crear el runner en app-p3 y, en app-objetivo,
+# Settings > CI/CD > Runners > habilitarlo. Tag `shared` y "Run untagged jobs"
+# desmarcado (se fijan en el servidor al crear el runner).
+
+[[runners]]
+  name = "R3-runner-shared-VULNERABLE"
+  executor = "docker"
+  clone_url = "http://gitlab.lab.local"
+  [runners.docker]
+    host = "tcp://dind:2375"      # motor Docker aislado del lab (equivale a DOCKER_HOST)
+    image = "alpine:3.21"
+    privileged = true             # VULNERABLE: solo para habilitar dind/escape bajo estudio
+    pull_policy = ["if-not-present"]
+    disable_cache = true
+    extra_hosts = ["gitlab.lab.local:172.28.0.10", "exfil-receiver:172.28.0.20"]
+    volumes = ["/cache"]
