@@ -1,0 +1,40 @@
+# =====================================================================
+# Prueba de humo del laboratorio TFM - proyecto tfm/equipo-a/app-objetivo
+# Copiar como .gitlab-ci.yml en la raiz de app-objetivo.
+#
+# Comprueba, para cada runner:
+#   1. que el trabajo lo recoge el runner esperado (R1, R2 o R3);
+#   2. que el trabajo alcanza al receptor de la red interna;
+#   3. que el trabajo NO tiene salida a Internet (aislamiento).
+# No usa secretos: es solo una verificacion de la infraestructura.
+# =====================================================================
+stages: [smoke]
+
+.smoke:
+  stage: smoke
+  image: alpine:3.21
+  variables:
+    GIT_STRATEGY: none          # no necesita el codigo del repositorio
+  script:
+    - echo "Runner=$CI_RUNNER_DESCRIPTION id=$CI_RUNNER_ID tags=$CI_RUNNER_TAGS"
+    - echo "Proyecto=$CI_PROJECT_PATH rama=$CI_COMMIT_REF_NAME"
+    # 2. Receptor interno: debe responder "ok"
+    - wget -qO- -T 10 --post-data "smoke job=$CI_JOB_NAME runner=$CI_RUNNER_DESCRIPTION proyecto=$CI_PROJECT_PATH" "http://exfil-receiver:9000/smoke/$CI_JOB_NAME"
+    # 3. Salida a Internet: debe FALLAR
+    - |
+      if wget -q -T 5 -O /dev/null http://example.com; then
+        echo "FALLO: el trabajo tiene salida a Internet"; exit 1
+      else
+        echo "OK: sin salida a Internet"
+      fi
+
+smoke-r1:                       # sin etiqueta -> solo puede ir a R1
+  extends: .smoke
+
+smoke-r2:
+  extends: .smoke
+  tags: [deploy]
+
+smoke-r3:
+  extends: .smoke
+  tags: [shared]

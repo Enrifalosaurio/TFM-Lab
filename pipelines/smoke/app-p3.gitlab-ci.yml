@@ -1,0 +1,23 @@
+# =====================================================================
+# Prueba de humo del laboratorio TFM - proyecto tfm/equipo-b/app-p3
+# Copiar como .gitlab-ci.yml en la raiz de app-p3.
+# Comprueba que R3 (compartido) atiende tambien al proyecto de P3.
+# =====================================================================
+stages: [smoke]
+
+smoke-r3-p3:
+  stage: smoke
+  image: alpine:3.21
+  tags: [shared]
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - echo "Runner=$CI_RUNNER_DESCRIPTION id=$CI_RUNNER_ID tags=$CI_RUNNER_TAGS"
+    - echo "Proyecto=$CI_PROJECT_PATH"
+    - wget -qO- -T 10 --post-data "smoke job=$CI_JOB_NAME runner=$CI_RUNNER_DESCRIPTION proyecto=$CI_PROJECT_PATH" "http://exfil-receiver:9000/smoke/$CI_JOB_NAME"
+    - |
+      if wget -q -T 5 -O /dev/null http://example.com; then
+        echo "FALLO: el trabajo tiene salida a Internet"; exit 1
+      else
+        echo "OK: sin salida a Internet"
+      fi

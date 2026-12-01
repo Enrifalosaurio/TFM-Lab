@@ -36,14 +36,25 @@ Los runners no arrancan hasta que `gitlab` esté healthy. Acceso: `http://gitlab
 
 ### Precarga de imágenes de job (opcional)
 
-La red interna no tiene Internet, así que los `dind` no pueden descargar `alpine:3.21`. Da salida temporal con el override y vuelve a aislar:
+La red interna no tiene Internet, así que los `dind` no pueden descargar ni `alpine:3.21` ni la imagen *helper* que GitLab Runner usa en cada trabajo. Obtén la revisión del runner (línea `Revision:`):
 
 ```bash
+docker compose exec runner-project gitlab-runner --version
+```
+
+Da salida temporal con el override, descarga ambas imágenes en los dos `dind` y vuelve a aislar:
+
+```bash
+HELPER=registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-<revision>
 docker compose -f docker-compose.yml -f docker-compose.pull.yml up -d dind dind-ci
-docker compose exec dind docker pull alpine:3.21
+docker compose exec dind    docker pull alpine:3.21
 docker compose exec dind-ci docker pull alpine:3.21
+docker compose exec dind    docker pull $HELPER
+docker compose exec dind-ci docker pull $HELPER
 docker compose up -d dind dind-ci     # sin override: aislamiento restaurado
 ```
+
+Si un trabajo falla al descargar una imagen, su registro muestra el nombre exacto que hay que precargar.
 
 ## Registro de runners (paso manual)
 
@@ -73,6 +84,10 @@ Verifica el receptor desde la red interna:
 docker compose exec dind-ci sh -c 'wget -qO- --post-data=ping http://172.28.0.20:9000/test'
 docker compose logs exfil-receiver          # o: docker compose exec exfil-receiver cat /data/exfil.log
 ```
+
+## Prueba de humo
+
+`pipelines/smoke/` contiene un `.gitlab-ci.yml` para `app-objetivo` (un trabajo por runner: sin tag, `deploy` y `shared`) y otro para `app-p3` (tag `shared`). Cada trabajo muestra qué runner lo ejecuta, envía un POST al receptor y comprueba que no hay salida a Internet. Resultado esperado: todos los trabajos en verde, cada uno en su runner, y una línea por trabajo en `docker compose logs exfil-receiver`.
 
 ## Teardown
 
