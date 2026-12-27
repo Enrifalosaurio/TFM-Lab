@@ -94,6 +94,18 @@ function Aplicar-Casos {
         Write-Host "   token CP-02 guardado en $($t.caso)/resultados/token-cp02.txt"
     }
 
+    Paso 'Acceso del consumidor a la plantilla del proveedor (CP-04)'
+    foreach ($m in $Casos.miembros) {
+        $id = Id-Proyecto $m.proyecto
+        $u = Api-Lista "/users?username=$($m.usuario)" | Select-Object -First 1
+        if (-not $u) { throw "Usuario '$($m.usuario)' no encontrado." }
+        $existe = Api-Lista "/projects/$id/members" | Where-Object { $_.id -eq $u.id }
+        if ($existe) {
+            if ($existe.access_level -ne $m.access_level) { Api PUT "/projects/$id/members/$($u.id)" @{ access_level = $m.access_level } | Out-Null }
+        }
+        else { Api POST "/projects/$id/members" @{ user_id = $u.id; access_level = $m.access_level } | Out-Null }
+    }
+
     Paso 'Rama de produccion con push de Developer (CP-03)'
     foreach ($b in $Casos.proteccion_ramas) {
         $id = Id-Proyecto $b.proyecto
@@ -132,5 +144,11 @@ function Comparar-Casos {
         $id = Id-Proyecto $b.proyecto
         $a = Api-Lista "/projects/$id/protected_branches" | Where-Object { $_.name -eq $b.rama }
         Dif "Proteccion de $($b.rama) en $($b.proyecto)" ($a -and "$($a.push_access_levels.access_level)/$($a.merge_access_levels.access_level)" -eq "$($b.push_access_level)/$($b.merge_access_level)") "push/merge no es $($b.push_access_level)/$($b.merge_access_level)"
+    }
+    foreach ($m in $Casos.miembros) {
+        $id = Id-Proyecto $m.proyecto
+        $u = Api-Lista "/users?username=$($m.usuario)" | Select-Object -First 1
+        $mem = if ($u) { Api-Lista "/projects/$id/members" | Where-Object { $_.id -eq $u.id } } else { $null }
+        Dif "Acceso de $($m.usuario) a $($m.proyecto)" ($mem -and $mem.access_level -ge $m.access_level) "no es miembro con nivel >= $($m.access_level)"
     }
 }

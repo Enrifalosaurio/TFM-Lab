@@ -81,5 +81,14 @@
       "destino": ".gitlab-ci.yml",
       "origen": "estado-inicial/app-objetivo.gitlab-ci.yml"
     }
+  ],
+  "miembros": [
+    {
+      "caso": "cp-04",
+      "proyecto": "tfm/proveedor/componente-ci",
+      "usuario": "p1-dev",
+      "access_level": 20,
+      "nota": "El equipo consumidor (app-objetivo) lee la plantilla del proveedor; sin este acceso el include sin ref no resuelve. Es el consumo real que explota CICD-SEC-3."
+    }
   ]
 }

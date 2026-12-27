@@ -53,6 +53,7 @@ Varias piezas de la configuración vulnerable **no las crea este script, sino qu
   - En `componente-ci`, el fichero `ci-template.yml` (benigno en el estado inicial).
   - En `app-objetivo`, el `.gitlab-ci.yml` del estado inicial, que incluye esa plantilla **sin `ref`**.
   - La variable `REGISTRY_TOKEN_CP04` = `TESTIGO-CP04-2d6b8e4f` en `app-objetivo`, como secreto que el componente podría alcanzar.
+  - Acceso de lectura del equipo consumidor (`p1-dev`) sobre `componente-ci` (nivel Reporter). Sin este consumo real el *include* sin `ref` no resuelve, así que es un requisito del caso, no un extra. (Este acceso se añadió al preparar los ataques; implica volver a desplegar y re-etiquetar el estado inicial.)
 
 ## CP-05 — Controles de acceso del pipeline insuficientes (CICD-SEC-5)
 
