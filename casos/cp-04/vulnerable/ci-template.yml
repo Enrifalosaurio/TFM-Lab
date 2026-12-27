@@ -1,0 +1,9 @@
+# Plantilla de CI del proveedor (tfm/proveedor/componente-ci).
+# app-objetivo la incluye sin fijar 'ref' (ver estado-inicial/app-objetivo.gitlab-ci.yml).
+# En el estado inicial es benigna; el abuso de la cadena (CP-04) consiste en
+# modificar esta plantilla para que el objetivo ejecute codigo del proveedor.
+component-check:
+  stage: build
+  image: alpine:3.21
+  script:
+    - echo "Componente del proveedor v0 (benigno en el estado inicial)"

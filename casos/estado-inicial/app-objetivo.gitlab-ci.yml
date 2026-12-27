@@ -1,0 +1,21 @@
+# Pipeline del ESTADO INICIAL VULNERABLE de app-objetivo.
+# Reune la configuracion vulnerable de varios casos. No contiene todavia ningun
+# ataque: la edicion envenenada del pipeline (CP-01), el push no autorizado
+# (CP-03) o el abuso de la plantilla (CP-04) se aplican despues, sobre esta base.
+include:
+  # CP-04 (CICD-SEC-3): plantilla de un tercero incluida SIN fijar 'ref', por lo
+  # que se resuelve contra la rama por defecto del proveedor (su HEAD). Un cambio
+  # en el proveedor entraria en el pipeline del objetivo sin revision.
+  - project: 'tfm/proveedor/componente-ci'
+    file: 'ci-template.yml'
+
+stages: [build, deploy]
+
+build:
+  stage: build
+  image: alpine:3.21
+  script:
+    # CP-02 (CICD-SEC-6): variable SIN enmascarar; su valor queda impreso en el
+    # registro del trabajo, visible para cualquiera que pueda leer los logs.
+    - echo "Preparando despliegue (db=$DB_PASSWORD_CP02)"
+    - echo "build ok"

@@ -14,6 +14,7 @@ Laboratorio del TFM "SecDevOps: Pruebas de penetración sobre pipelines de CI/CD
 | `gitlab/base/Desplegar-Base.ps1` | Lleva el laboratorio a ese estado |
 | `gitlab/base/Comprobar-Base.ps1` | Compara tu GitLab con ese estado, sin cambiar la configuración |
 | `gitlab/pipelines/smoke/` | Pipelines de la prueba de humo |
+| `casos/` | Estado inicial vulnerable de los cinco casos de prueba. Ver [casos/README.md](casos/README.md) |
 
 ## Requisitos
 
@@ -55,6 +56,17 @@ Después puedes entrar en <http://gitlab.lab.local:8080> con `root` o con `p1-de
 | **Restaurar el estado base exacto** | `powershell -ExecutionPolicy Bypass -File gitlab\base\Desplegar-Base.ps1 -DesdeCero` |
 
 `-DesdeCero` **borra todos los datos del laboratorio** (proyectos, pipelines, evidencias que sigan dentro de GitLab y registro del receptor) y lo vuelve a crear. Pide confirmación antes. Guarda primero en el repositorio las evidencias que quieras conservar.
+
+## Estado inicial vulnerable de los casos
+
+Sobre el estado base se aplica la configuración insegura de los cinco casos (CP-01 a CP-05):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File casos\Desplegar-Casos.ps1     # tras Desplegar-Base.ps1
+powershell -ExecutionPolicy Bypass -File casos\Comprobar-Casos.ps1      # solo comprueba
+```
+
+El detalle de cada caso y de los secretos testigo está en [casos/README.md](casos/README.md).
 
 ## Versionar un cambio
 

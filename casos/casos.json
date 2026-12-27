@@ -1,0 +1,85 @@
+{
+  "descripcion": "Estado inicial vulnerable de los cinco casos (CP-01..CP-05), aplicado sobre el estado base. Los valores TESTIGO-* son marcadores ficticios, fijos y deterministas: una restauracion desde cero deja siempre los mismos.",
+  "objetivo": "tfm/equipo-a/app-objetivo",
+  "componente": "tfm/proveedor/componente-ci",
+  "variables": [
+    {
+      "caso": "cp-01",
+      "proyecto": "tfm/equipo-a/app-objetivo",
+      "clave": "DEPLOY_TOKEN_CP01",
+      "valor": "TESTIGO-CP01-7f3a9c2e",
+      "masked": false,
+      "protected": false
+    },
+    {
+      "caso": "cp-02",
+      "proyecto": "tfm/equipo-a/app-objetivo",
+      "clave": "DB_PASSWORD_CP02",
+      "valor": "TESTIGO-CP02-LOG-9c2f5a71",
+      "masked": false,
+      "protected": false
+    },
+    {
+      "caso": "cp-04",
+      "proyecto": "tfm/equipo-a/app-objetivo",
+      "clave": "REGISTRY_TOKEN_CP04",
+      "valor": "TESTIGO-CP04-2d6b8e4f",
+      "masked": false,
+      "protected": false
+    },
+    {
+      "caso": "cp-05",
+      "proyecto": "tfm/equipo-a/app-objetivo",
+      "clave": "PROD_DEPLOY_KEY_CP05",
+      "valor": "TESTIGO-CP05-e1a7c3b9",
+      "masked": false,
+      "protected": false
+    }
+  ],
+  "historial": [
+    {
+      "caso": "cp-02",
+      "proyecto": "tfm/equipo-a/app-objetivo",
+      "fichero": "legacy/deploy.sh",
+      "origen": "cp-02/vulnerable/deploy.sh",
+      "marcador": "TESTIGO-CP02-HIST-4b8e1d6a",
+      "mensaje_semilla": "CP-02 semilla: credencial en el historial",
+      "mensaje_borrado": "CP-02: eliminar credencial del arbol (sigue en el historial)"
+    }
+  ],
+  "tokens": [
+    {
+      "caso": "cp-02",
+      "proyecto": "tfm/equipo-a/app-objetivo",
+      "nombre": "cp02-legacy-ci-token",
+      "scopes": [
+        "api"
+      ],
+      "access_level": 40,
+      "dias": 365
+    }
+  ],
+  "proteccion_ramas": [
+    {
+      "caso": "cp-03",
+      "proyecto": "tfm/equipo-a/app-objetivo",
+      "rama": "main",
+      "push_access_level": 30,
+      "merge_access_level": 30
+    }
+  ],
+  "ficheros": [
+    {
+      "caso": "cp-04",
+      "proyecto": "tfm/proveedor/componente-ci",
+      "destino": "ci-template.yml",
+      "origen": "cp-04/vulnerable/ci-template.yml"
+    },
+    {
+      "caso": "cp-01/02/04",
+      "proyecto": "tfm/equipo-a/app-objetivo",
+      "destino": ".gitlab-ci.yml",
+      "origen": "estado-inicial/app-objetivo.gitlab-ci.yml"
+    }
+  ]
+}

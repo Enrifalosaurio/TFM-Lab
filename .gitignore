@@ -38,3 +38,6 @@ exfil.log/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Tokens testigo generados al desplegar los casos (valor sensible, no versionar)
+casos/**/resultados/token*.txt
