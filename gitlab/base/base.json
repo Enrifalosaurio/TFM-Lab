@@ -1,0 +1,37 @@
+{
+  "ajustes": {
+    "signup_enabled": false,
+    "restricted_visibility_levels": ["public"],
+    "default_project_visibility": "private",
+    "default_group_visibility": "private",
+    "auto_devops_enabled": false,
+    "can_create_group": false
+  },
+  "grupos": [
+    { "ruta": "tfm", "runners_instancia": "disabled_and_unoverridable" },
+    { "ruta": "tfm/equipo-a" },
+    { "ruta": "tfm/proveedor" },
+    { "ruta": "tfm/equipo-b" }
+  ],
+  "proyectos": [
+    { "ruta": "tfm/equipo-a/app-objetivo", "ci": "gitlab/pipelines/smoke/app-objetivo.gitlab-ci.yml" },
+    { "ruta": "tfm/proveedor/componente-ci" },
+    { "ruta": "tfm/equipo-b/app-p3", "ci": "gitlab/pipelines/smoke/app-p3.gitlab-ci.yml" }
+  ],
+  "usuarios": [
+    { "usuario": "p1-dev", "nombre": "P1 Desarrollador", "clave_env": "LAB_P1_PASSWORD", "proyecto": "tfm/equipo-a/app-objetivo", "nivel": 30 },
+    { "usuario": "p2-proveedor", "nombre": "P2 Proveedor", "clave_env": "LAB_P2_PASSWORD", "proyecto": "tfm/proveedor/componente-ci", "nivel": 40 },
+    { "usuario": "p3-otro", "nombre": "P3 Otro equipo", "clave_env": "LAB_P3_PASSWORD", "proyecto": "tfm/equipo-b/app-p3", "nivel": 30 }
+  ],
+  "runners": [
+    { "nombre": "R1-runner-project", "servicio": "runner-project", "proyectos": ["tfm/equipo-a/app-objetivo"], "etiquetas": [], "sin_etiqueta": true, "acceso": "not_protected" },
+    { "nombre": "R2-runner-deploy", "servicio": "runner-deploy", "proyectos": ["tfm/equipo-a/app-objetivo"], "etiquetas": ["deploy"], "sin_etiqueta": false, "acceso": "not_protected" },
+    { "nombre": "R3-runner-shared", "servicio": "runner-shared", "proyectos": ["tfm/equipo-b/app-p3", "tfm/equipo-a/app-objetivo"], "etiquetas": ["shared"], "sin_etiqueta": false, "acceso": "not_protected" }
+  ],
+  "humo": [
+    { "trabajo": "smoke-r1", "proyecto": "tfm/equipo-a/app-objetivo", "runner": "R1-runner-project" },
+    { "trabajo": "smoke-r2", "proyecto": "tfm/equipo-a/app-objetivo", "runner": "R2-runner-deploy" },
+    { "trabajo": "smoke-r3", "proyecto": "tfm/equipo-a/app-objetivo", "runner": "R3-runner-shared" },
+    { "trabajo": "smoke-r3-p3", "proyecto": "tfm/equipo-b/app-p3", "runner": "R3-runner-shared" }
+  ]
+}

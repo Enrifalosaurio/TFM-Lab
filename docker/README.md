@@ -1,5 +1,7 @@
 # Laboratorio TFM: pentesting de pipelines CI/CD
 
+> Para poner en marcha, restaurar o versionar el laboratorio, empieza por el [README de la raíz](../README.md). `gitlab/base/Desplegar-Base.ps1` automatiza el arranque, la precarga de imágenes, el registro de runners y la prueba de humo. Este documento explica los servicios y los mismos pasos hechos a mano.
+
 Infraestructura base: GitLab CE + 3 runners (Docker executor) + 2 motores `dind` + receptor de exfiltración.
 
 > ⚠️ **SOLO USO LOCAL Y AISLADO.** R3 es vulnerable a propósito (`privileged = true`) y GitLab arranca con una contraseña de laboratorio. No expongas este entorno a redes no controladas, no publiques sus puertos fuera de loopback y no uses secretos reales. Los valores `TESTIGO-*` son ficticios.
@@ -36,7 +38,7 @@ Los runners no arrancan hasta que `gitlab` esté healthy. Acceso: `http://gitlab
 
 ### Precarga de imágenes de job (opcional)
 
-La red interna no tiene Internet, así que los `dind` no pueden descargar ni `alpine:3.21` ni la imagen *helper* que GitLab Runner usa en cada trabajo. Obtén la revisión del runner (línea `Revision:`):
+La red interna no tiene Internet, así que los `dind` no pueden descargar ni `alpine:3.21` ni la imagen *helper* que GitLab Runner usa en cada trabajo. Obtén la versión del runner (línea `Version:`):
 
 ```bash
 docker compose exec runner-project gitlab-runner --version
@@ -45,7 +47,7 @@ docker compose exec runner-project gitlab-runner --version
 Da salida temporal con el override, descarga ambas imágenes en los dos `dind` y vuelve a aislar:
 
 ```bash
-HELPER=registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-<revision>
+HELPER=registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v<version>     # p. ej. x86_64-v19.6.1
 docker compose -f docker-compose.yml -f docker-compose.pull.yml up -d dind dind-ci
 docker compose exec dind    docker pull alpine:3.21
 docker compose exec dind-ci docker pull alpine:3.21
@@ -87,7 +89,7 @@ docker compose logs exfil-receiver          # o: docker compose exec exfil-recei
 
 ## Prueba de humo
 
-`pipelines/smoke/` contiene un `.gitlab-ci.yml` para `app-objetivo` (un trabajo por runner: sin tag, `deploy` y `shared`) y otro para `app-p3` (tag `shared`). Cada trabajo muestra qué runner lo ejecuta, envía un POST al receptor y comprueba que no hay salida a Internet. Resultado esperado: todos los trabajos en verde, cada uno en su runner, y una línea por trabajo en `docker compose logs exfil-receiver`.
+`gitlab/pipelines/smoke/` contiene un `.gitlab-ci.yml` para `app-objetivo` (un trabajo por runner: sin tag, `deploy` y `shared`) y otro para `app-p3` (tag `shared`). Cada trabajo muestra qué runner lo ejecuta, envía un POST al receptor y comprueba que no hay salida a Internet. Resultado esperado: todos los trabajos en verde, cada uno en su runner, y una línea por trabajo en `docker compose logs exfil-receiver`.
 
 ## Teardown
 
