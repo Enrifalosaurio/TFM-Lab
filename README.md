@@ -68,6 +68,22 @@ powershell -ExecutionPolicy Bypass -File casos\Comprobar-Casos.ps1      # solo c
 
 El detalle de cada caso y de los secretos testigo está en [casos/README.md](casos/README.md).
 
+## Ataques de los casos
+
+Sobre el estado inicial vulnerable, cada caso tiene su ataque en `casos/cp-0X/ataque/`. Se ejecutan **de uno en uno**: cada ataque parte del estado inicial y vuelve a él con su `Revertir-Ataque.ps1`. Lo lanza el perfil que corresponde (P1 en CP-01, CP-02 y CP-03; P2 en CP-04; P3 en CP-05) con su contraseña de `docker\.env`, nunca `root`.
+
+```powershell
+# CP-05 necesita preparar una vez el motor compartido (precarga el cliente Docker):
+powershell -ExecutionPolicy Bypass -File casos\cp-05\ataque\Preparar.ps1
+
+# Lanzar un ataque (ejemplo CP-01):
+powershell -ExecutionPolicy Bypass -File casos\cp-01\ataque\Atacar.ps1
+# Volver al estado inicial:
+powershell -ExecutionPolicy Bypass -File casos\cp-01\ataque\Revertir-Ataque.ps1
+```
+
+Cada `Atacar.ps1` termina en verde si recupera su marcador testigo y escribe un informe con marca de tiempo en `casos\cp-0X\resultados\`. En esa carpeta, el valor real del token de CP-02 aparece **truncado**; el token completo queda en `token-cp02.txt`, que Git ignora. Los pasos del ataque **manual** para la demostración están en el README de cada caso ([casos/README.md](casos/README.md)).
+
 ## Versionar un cambio
 
 GitLab guarda su configuración en una base de datos que Git no ve. Por eso la fuente de verdad es `base.json`, y no lo que se cambie a mano en la interfaz:
@@ -87,6 +103,9 @@ No muevas una etiqueta ya publicada: crea otra nueva.
 | Etiqueta | Estado |
 |---|---|
 | `lab-base` | Primer estado base. Los servicios están en Git, pero GitLab se configura a mano siguiendo `docker/README.md` |
+| `lab-base-2` | Estado base con despliegue automático (`gitlab/base/`) |
+| `casos-inicial` | Estado inicial vulnerable de los cinco casos, aplicado sobre la base |
+| `casos-ataques` | El estado inicial de los casos más los ataques en `casos/cp-0X/ataque/` |
 
 ## Recrear una versión anterior
 
