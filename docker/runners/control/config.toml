@@ -1,0 +1,21 @@
+# RC - runner-control: plantilla para `gitlab-runner register --template-config`
+# Runner DEDICADO del proyecto de control (tfm/seguridad).
+#   - PROTEGIDO (access_level = ref_protected): solo ramas/tags protegidos.
+#   - NO privilegiado (privileged = false): no puede escapar al motor.
+#   - Motor PROPIO (dind-control), separado de R1/R2/R3, para que el token de
+#     control (Maintainer) no comparta motor con los jobs de P1/P2/P3.
+#   - Tag `control` y run_untagged = false (se fijan en el servidor al crearlo).
+# (url/token los inyecta `register`; no se hardcodea ninguno aqui.)
+
+[[runners]]
+  name = "RC-runner-control"
+  executor = "docker"
+  clone_url = "http://gitlab.lab.local"
+  [runners.docker]
+    host = "tcp://dind-control:2375"
+    image = "alpine:3.21"
+    privileged = false
+    pull_policy = ["if-not-present"]
+    disable_cache = true
+    extra_hosts = ["gitlab.lab.local:172.28.0.10", "exfil-receiver:172.28.0.20"]
+    volumes = ["/cache"]

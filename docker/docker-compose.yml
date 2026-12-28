@@ -90,6 +90,25 @@ services:
       retries: 12
     networks: [lab_internal]
 
+  # Motor Docker aislado y PROPIO del proyecto de control (tfm/seguridad).
+  # Separado de dind/dind-ci para que el token de control (Maintainer) NO
+  # comparta motor con los jobs de P1/P2/P3. Anadido para las comprobaciones
+  # automaticas; no altera R1/R2/R3 ni el estado vulnerable del laboratorio.
+  dind-control:
+    image: docker:29.9.1-dind
+    privileged: true            # requisito de docker-in-docker (motor aislado)
+    restart: unless-stopped
+    environment:
+      DOCKER_TLS_CERTDIR: ""
+    volumes:
+      - dind_control_data:/var/lib/docker
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks: [lab_internal]
+
   # ------------------------------------------------------------------
   # R1 - runner de proyecto, no protegido, sin tag, no privilegiado
   runner-project:
@@ -127,6 +146,21 @@ services:
       - runner_shared_config:/etc/gitlab-runner
       - ./runners/shared/config.toml:/templates/config.toml:ro
 
+  # RC - runner DEDICADO del proyecto de control (tfm/seguridad). Protegido,
+  # NO privilegiado y con motor propio (dind-control). Ejecuta solo las
+  # comprobaciones automaticas (tag `control`). Lo registra Desplegar-Seguridad.ps1
+  # sobre tfm/seguridad; no interviene en el estado vulnerable del laboratorio.
+  runner-control:
+    <<: *runner-common
+    depends_on:
+      gitlab: {condition: service_healthy}
+      dind-control: {condition: service_healthy}
+    environment:
+      DOCKER_HOST: tcp://dind-control:2375
+    volumes:
+      - runner_control_config:/etc/gitlab-runner
+      - ./runners/control/config.toml:/templates/config.toml:ro
+
   # ------------------------------------------------------------------
   # Receptor de exfiltracion: sin puertos publicados, solo red interna.
   exfil-receiver:
@@ -162,6 +196,8 @@ volumes:
   runner_project_config:
   runner_deploy_config:
   runner_shared_config:
+  runner_control_config:
   dind_data:
   dind_ci_data:
+  dind_control_data:
   exfil_data:

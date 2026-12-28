@@ -1,6 +1,6 @@
 # TFM-Lab
 
-Laboratorio del TFM "SecDevOps: Pruebas de penetración sobre pipelines de CI/CD". Levanta en tu equipo un GitLab CE con tres runners, dentro de una red sin salida a Internet, y lo deja siempre en la misma configuración de partida.
+Laboratorio del TFM "SecDevOps: Pruebas de penetración sobre pipelines de CI/CD". Levanta en tu equipo un GitLab CE con tres runners (más uno propio del proyecto de control), dentro de una red sin salida a Internet, y lo deja siempre en la misma configuración de partida.
 
 > ⚠️ **Solo para uso local y aislado.** El runner R3 es vulnerable a propósito. No publiques los puertos fuera de tu equipo ni uses credenciales reales.
 
@@ -15,6 +15,7 @@ Laboratorio del TFM "SecDevOps: Pruebas de penetración sobre pipelines de CI/CD
 | `gitlab/base/Comprobar-Base.ps1` | Compara tu GitLab con ese estado, sin cambiar la configuración |
 | `gitlab/pipelines/smoke/` | Pipelines de la prueba de humo |
 | `casos/` | Estado inicial vulnerable de los cinco casos de prueba. Ver [casos/README.md](casos/README.md) |
+| `seguridad/` | Proyecto de control con comprobaciones automaticas (solo avisan). Ver [seguridad/README.md](seguridad/README.md) |
 
 ## Requisitos
 
@@ -83,6 +84,23 @@ powershell -ExecutionPolicy Bypass -File casos\cp-01\ataque\Revertir-Ataque.ps1
 ```
 
 Cada `Atacar.ps1` termina en verde si recupera su marcador testigo y escribe un informe con marca de tiempo en `casos\cp-0X\resultados\`. En esa carpeta, el valor real del token de CP-02 aparece **truncado**; el token completo queda en `token-cp02.txt`, que Git ignora. Los pasos del ataque **manual** para la demostración están en el README de cada caso ([casos/README.md](casos/README.md)).
+
+## Comprobaciones automaticas de seguridad
+
+Un proyecto de control aparte, `tfm/seguridad` (fuera del alcance de escritura de P1, P2 y P3), comprueba el estado inseguro de los casos y **solo avisa**: ningun trabajo hace fallar el pipeline por una alerta. Detecta CP-01 a CP-04 (CP-05 solo da una alerta informativa, porque el modo privilegiado del runner no se expone por la API) y genera un informe con metricas: cobertura, falsos positivos (alertas que no coinciden con el inventario de debilidades conocidas / total) y tiempo (media de varias ejecuciones del control frente a la media de los pipelines de `main` del objetivo).
+
+El proyecto de control usa su **propio runner dedicado** (`RC-runner-control`), protegido, no privilegiado y con motor propio (`dind-control`), para no reproducir el runner compartido de CP-05 ni mezclar el token de control con los trabajos de P1/P2/P3. Se añadió a `docker/docker-compose.yml` sin tocar R1/R2/R3, así que las etiquetas anteriores siguen siendo reproducibles.
+
+Si el laboratorio ya estaba en marcha antes de añadir ese runner, ejecuta primero `docker compose up -d` desde `docker/` para crear los dos servicios nuevos. `Desplegar-Seguridad.ps1` los necesita arrancados.
+
+```powershell
+# Crea tfm/seguridad y el token de control, registra su runner, sube los chequeos y, con -Ejecutar, lanza el pipeline:
+powershell -ExecutionPolicy Bypass -File seguridad\Desplegar-Seguridad.ps1 -Ejecutar
+# Volver a comprobar mas adelante, sin redesplegar:
+powershell -ExecutionPolicy Bypass -File seguridad\Comprobar-Seguridad.ps1
+```
+
+Usa Gitleaks para el historial de CP-02 y un chequeo propio para el `include` sin `ref` de CP-04 (poutine no cubre ese vector en GitLab). El detalle esta en [seguridad/README.md](seguridad/README.md).
 
 ## Versionar un cambio
 

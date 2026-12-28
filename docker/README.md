@@ -2,7 +2,7 @@
 
 > Para poner en marcha, restaurar o versionar el laboratorio, empieza por el [README de la raíz](../README.md). `gitlab/base/Desplegar-Base.ps1` automatiza el arranque, la precarga de imágenes, el registro de runners y la prueba de humo. Este documento explica los servicios y los mismos pasos hechos a mano.
 
-Infraestructura base: GitLab CE + 3 runners (Docker executor) + 2 motores `dind` + receptor de exfiltración.
+Infraestructura base: GitLab CE + 4 runners (Docker executor) + 3 motores `dind` + receptor de exfiltración. El cuarto runner y su motor son del proyecto de control (`tfm/seguridad`).
 
 > ⚠️ **SOLO USO LOCAL Y AISLADO.** R3 es vulnerable a propósito (`privileged = true`) y GitLab arranca con una contraseña de laboratorio. No expongas este entorno a redes no controladas, no publiques sus puertos fuera de loopback y no uses secretos reales. Los valores `TESTIGO-*` son ficticios.
 
@@ -16,6 +16,8 @@ Infraestructura base: GitLab CE + 3 runners (Docker executor) + 2 motores `dind`
 | `runner-shared` (R3) | ídem | Compartido, tag `shared`, **vulnerable** (`privileged`), usa `dind` |
 | `dind` | `docker:29.9.1-dind` | Motor Docker aislado, **solo** para R3 (el "anfitrión" de CP-05) |
 | `dind-ci` | `docker:29.9.1-dind` | Motor Docker aislado para R1 y R2 (añadido para que ninguno toque el `docker.sock` del host) |
+| `runner-control` (RC) | `gitlab/gitlab-runner:alpine-v19.6.1` | Dedicado a `tfm/seguridad`, tag `control`, **protegido** y no privilegiado, usa `dind-control` |
+| `dind-control` | `docker:29.9.1-dind` | Motor Docker aislado y **propio** del proyecto de control (aísla el token de control) |
 | `exfil-receiver` | build local (`python:3.13-alpine`) | Registra cualquier petición HTTP en `:9000`; sin puertos publicados |
 
 Red `tfm-lab-internal` (`internal: true`, 172.28.0.0/24): sin salida a Internet. GitLab (172.28.0.10) se une además a `tfm-lab-edge` solo para poder publicar el puerto HTTP. Los contenedores de job viven dentro de los `dind`, que no ven el DNS de compose, por eso cada `config.toml` fija `extra_hosts` con las IP fijas de GitLab y del receptor.
@@ -78,7 +80,7 @@ docker compose exec runner-project gitlab-runner register --non-interactive \
   --docker-image alpine:3.21 --template-config /templates/config.toml
 ```
 
-R2: `runner-deploy`; R3: `runner-shared`. Cada runner recarga su `config.toml` solo; comprueba que aparece en verde en la UI y con `docker compose exec runner-project gitlab-runner list`.
+R2: `runner-deploy`; R3: `runner-shared`. A `RC-runner-control` no hay que registrarlo a mano: lo hace `seguridad\Desplegar-Seguridad.ps1`. Cada runner recarga su `config.toml` solo; comprueba que aparece en verde en la UI y con `docker compose exec runner-project gitlab-runner list`.
 
 Verifica el receptor desde la red interna:
 
@@ -104,6 +106,6 @@ Solo reiniciar GitLab/runners conservando datos: `docker compose down` (sin `-v`
 ## Notas
 
 - Imágenes fijadas a etiquetas exactas; ninguna usa `:latest` (el receptor usa la serie `python:3.13-alpine`).
-- Si cambias `GITLAB_HOSTNAME`, actualiza `clone_url` y `extra_hosts` en los tres `config.toml` y el `--url` del registro.
+- Si cambias `GITLAB_HOSTNAME`, actualiza `clone_url` y `extra_hosts` en los cuatro `config.toml` y el `--url` del registro.
 - Si GitLab arranca lento o con poca RAM, ya va con perfil ligero (puma sin workers, sin Prometheus).
 - La contraseña inicial de root solo se aplica al primer arranque con volúmenes vacíos.

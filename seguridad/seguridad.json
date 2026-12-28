@@ -1,0 +1,20 @@
+{
+  "descripcion": "Proyecto de control tfm/seguridad: comprobaciones automaticas que solo avisan sobre el estado vulnerable. Fuera del alcance de escritura de P1, P2 y P3. Usa un runner propio y dedicado (no R1/R2/R3).",
+  "control": "tfm/seguridad",
+  "grupo": "tfm",
+  "runner_control": {
+    "nombre": "RC-runner-control",
+    "servicio": "runner-control",
+    "motor": "dind-control",
+    "etiqueta": "control",
+    "acceso": "ref_protected"
+  },
+  "token_control": { "nombre": "control-seguridad", "scopes": ["api"], "access_level": 40, "dias": 2 },
+  "vigilados": {
+    "objetivo": "tfm/equipo-a/app-objetivo",
+    "proveedor": "tfm/proveedor/componente-ci",
+    "appP3": "tfm/equipo-b/app-p3"
+  },
+  "imagenes": ["python:3.13-alpine", "zricethezav/gitleaks:v8.30.1"],
+  "ficheros": [".gitlab-ci.yml", "chequeos/comun.py", "chequeos/inventario.py", "chequeos/config.py", "chequeos/informe.py"]
+}
