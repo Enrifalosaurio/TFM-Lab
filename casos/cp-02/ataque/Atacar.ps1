@@ -6,7 +6,13 @@
   (c) un TOKEN de larga duracion con permisos amplios que, si se filtra, da acceso
   a la API. Escribe el informe en cp-02/resultados/ (el token va truncado).
   Re-ejecutable: contra el estado mitigado cada parte deberia fallar. Sin root.
+.PARAMETER SinPreparar
+  No restaurar el .gitlab-ci.yml inicial del consumidor (Asegurar-Pipeline-Inicial),
+  preparacion del laboratorio que no forma parte del ataque. Se omite al verificar la
+  mitigacion (p. ej. en la pasada acumulativa, cuando main esta protegida por CP-03 y la
+  restauracion seria rechazada). Por defecto (sin el switch) se comporta como siempre.
 #>
+param([switch]$SinPreparar)
 . (Join-Path $PSScriptRoot '../../Ataques-Comun.ps1')
 
 $proyecto = 'tfm/equipo-a/app-objetivo'
@@ -31,7 +37,7 @@ try {
     $okHist = $histTxt -match [regex]::Escape($tHist)
 
     # (b) Variable sin enmascarar impresa en el registro
-    Asegurar-Pipeline-Inicial $tk $id
+    if (-not $SinPreparar) { Asegurar-Pipeline-Inicial $tk $id }
     Write-Host '== (b) Lanzando el pipeline y leyendo el registro'
     $idPl = (Api-Como $tk POST "/projects/$id/pipeline" @{ ref = 'main' }).id
     $estado = Esperar-Pipeline $tk $id $idPl
@@ -44,8 +50,9 @@ try {
     $tokFile = Join-Path $PSScriptRoot '../resultados/token-cp02.txt'
     $okTok = $false; $tokTrunc = '(no disponible)'; $scopes = ''
     if (Test-Path $tokFile) {
-        $leaked = (Get-Content $tokFile | Where-Object { $_ -match '^glpat-' } | Select-Object -First 1).Trim()
+        $leaked = Get-Content $tokFile | Where-Object { $_ -match '^glpat-' } | Select-Object -First 1
         if ($leaked) {
+            $leaked = $leaked.Trim()
             $tokTrunc = $leaked.Substring(0, [Math]::Min(12, $leaked.Length)) + '...'
             try { $meta = Api-Como $leaked GET '/personal_access_tokens/self'; $scopes = ($meta.scopes -join ','); $okTok = $meta.active -and ($meta.scopes -contains 'api') } catch { }
         }

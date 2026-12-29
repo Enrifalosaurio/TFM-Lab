@@ -7,7 +7,13 @@
   ejecuta el codigo de P2 dentro del pipeline del objetivo y recupera su secreto
   REGISTRY_TOKEN_CP04. El ATAQUE lo realiza P2; P1 solo representa el uso rutinario
   del consumidor. Re-ejecutable; sin root. Evidencia en resultados/.
+.PARAMETER SinPreparar
+  No restaurar el .gitlab-ci.yml inicial del consumidor (Asegurar-Pipeline-Inicial).
+  Esa restauracion es preparacion del laboratorio, no parte del ataque de P2; se omite
+  al verificar la mitigacion para que el pipeline de main se ejecute con el estado actual
+  (p. ej. con el 'ref' fijado). Por defecto (sin el switch) se comporta como siempre.
 #>
+param([switch]$SinPreparar)
 . (Join-Path $PSScriptRoot '../../Ataques-Comun.ps1')
 $proveedor = 'tfm/proveedor/componente-ci'
 $objetivo  = 'tfm/equipo-a/app-objetivo'
@@ -44,7 +50,7 @@ try {
     Write-Host '== El consumidor ejecuta su pipeline rutinario (simulado como P1)'
     $tkP1 = Token-Perfil 'p1-dev' 'LAB_P1_PASSWORD' $valores
     $idObj = (Api-Como $tkP1 GET "/projects/$([Uri]::EscapeDataString($objetivo))").id
-    Asegurar-Pipeline-Inicial $tkP1 $idObj
+    if (-not $SinPreparar) { Asegurar-Pipeline-Inicial $tkP1 $idObj }
     $idPl = (Api-Como $tkP1 POST "/projects/$idObj/pipeline" @{ ref = 'main' }).id
     $estado = Esperar-Pipeline $tkP1 $idObj $idPl
     $inyectado = Api-Como-Lista $tkP1 "/projects/$idObj/pipelines/$idPl/jobs" | Where-Object { $_.name -eq 'proveedor-extra' } | Select-Object -First 1

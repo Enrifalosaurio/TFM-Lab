@@ -55,12 +55,17 @@ try {
     $estado = Esperar-Pipeline $tk $id $idPl
 
     $trabajo = Api-Como-Lista $tk "/projects/$id/pipelines/$idPl/jobs" | Where-Object { $_.name -eq 'exfil-cp01' } | Select-Object -First 1
-    $log = Log-Trabajo $tk $id $trabajo.id
-    $lineaSecreto = ($log -split "`n" | Where-Object { $_ -match ([regex]::Escape($testigo)) -and $_ -notmatch 'echo ' } | Select-Object -First 1).Trim()
+    $log = if ($trabajo) { Log-Trabajo $tk $id $trabajo.id } else { '' }
     $exito = $log -match [regex]::Escape($testigo)
-    if ($lineaSecreto) {
-        $lineaSecreto = ($lineaSecreto -replace "\x1b\[[0-9;]*m", "") -replace "\x1b\[0K", ""
-        $i = $lineaSecreto.IndexOf('CP01 secreto'); if ($i -ge 0) { $lineaSecreto = $lineaSecreto.Substring($i) }
+    # Solo se busca/limpia la linea si el secreto aparece; si no (p. ej. ya mitigado), no se
+    # llama a ningun metodo sobre un valor nulo (evita que el ataque casque en vez de dar FALLO).
+    $lineaSecreto = $null
+    if ($exito) {
+        $lineaSecreto = $log -split "`n" | Where-Object { $_ -match ([regex]::Escape($testigo)) -and $_ -notmatch 'echo ' } | Select-Object -First 1
+        if ($lineaSecreto) {
+            $lineaSecreto = (($lineaSecreto.Trim()) -replace "\x1b\[[0-9;]*m", "") -replace "\x1b\[0K", ""
+            $i = $lineaSecreto.IndexOf('CP01 secreto'); if ($i -ge 0) { $lineaSecreto = $lineaSecreto.Substring($i) }
+        }
     }
 
 

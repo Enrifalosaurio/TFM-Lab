@@ -102,6 +102,29 @@ powershell -ExecutionPolicy Bypass -File seguridad\Comprobar-Seguridad.ps1
 
 Usa Gitleaks para el historial de CP-02 y un chequeo propio para el `include` sin `ref` de CP-04 (poutine no cubre ese vector en GitLab). El detalle esta en [seguridad/README.md](seguridad/README.md).
 
+## Correcciones (mitigaciones) de los casos
+
+Sobre el estado inicial vulnerable, cada caso tiene en `casos/cp-0X/mitigado/` dos scripts: `Mitigar.ps1`, que aplica la contramedida (idempotente), y `Revertir-Mitigacion.ps1`, que vuelve al estado inicial. La mitigación usa la API de administrador (es configuración, no ataque, igual que `Desplegar-Casos.ps1`).
+
+Para verificar, `casos\\Verificar-Mitigacion.ps1 -Caso cp-0X` relanza el ataque del caso: con la corrección aplicada debe terminar en **FALLO** (no recupera su marcador testigo), y deja evidencia en `casos\\cp-0X\\resultados\\`. El script distingue mitigación efectiva (el ataque corre entero y falla, o GitLab bloquea la acción en CP-03) de un resultado no concluyente por una causa ajena (sale con código 2 y no cuenta).
+
+```powershell
+# Verificar un caso (aplica, relanza el ataque, y vuelve al estado inicial):
+powershell -ExecutionPolicy Bypass -File casos\cp-03\mitigado\Mitigar.ps1
+powershell -ExecutionPolicy Bypass -File casos\Verificar-Mitigacion.ps1 -Caso cp-03
+powershell -ExecutionPolicy Bypass -File casos\cp-03\mitigado\Revertir-Mitigacion.ps1
+```
+
+Contramedida por caso:
+
+- **CP-03** (CICD-SEC-1): `main` protegida (push y merge solo Maintainer) y runner de deploy (R2) protegido. (En GitLab CE no se puede exigir la aprobación de una segunda persona en el MR; eso es Premium/Ultimate y queda como control de referencia en la memoria.)
+- **CP-01** (CICD-SEC-4): variable `DEPLOY_TOKEN_CP01` enmascarada y protegida.
+- **CP-02** (CICD-SEC-6): se revoca el token `cp02-legacy-ci-token`, se enmascara/protege `DB_PASSWORD_CP02` y se elimina la credencial del historial con la función de GitLab «Remove blobs» (mutación `projectBlobsRemove`; `git filter-branch` como alternativa). (Nota: el fichero deja de estar en el historial alcanzable, así que el ataque ya falla, pero el blob sigue recuperable por su SHA exacto hasta el mantenimiento programado de GitLab, que no puede forzarse por API.)
+- **CP-04** (CICD-SEC-3): se fija el `ref` del `include` del proveedor al commit de `main` de `componente-ci`; además se enmascara/protege `REGISTRY_TOKEN_CP04` como defensa en profundidad.
+- **CP-05** (CICD-SEC-5): se quita el modo privilegiado de R3 y se cierra a los trabajos la API del motor Docker compartido (lo que realmente corta el ataque), manteniendo R3 compartido; la variable protegida es defensa en profundidad. (La regla que cierra la API no sobrevive a un reinicio del contenedor `dind`: si reinicias el motor, vuelve a ejecutar `casos\\cp-05\\mitigado\\Mitigar.ps1`.)
+
+El orden recomendado para la pasada final acumulativa (todo corregido a la vez) es CP-03, CP-01, CP-02, CP-04 y CP-05. Con todo aplicado, las comprobaciones de `tfm/seguridad` dan 0/5 vectores detectados; siguen saliendo R1 sin proteger (riesgo aceptado, ejecuta ramas de desarrollo) y R3 compartido (informativo). En esa pasada, verifica CP-03 con `-SaltarRevertir` (`casos\Verificar-Mitigacion.ps1 -Caso cp-03 -SaltarRevertir`): su `Revertir-Ataque.ps1` repondría como root el `.gitlab-ci.yml` inicial en `main` y quitaría el `ref` fijado por CP-04 (dejaría las comprobaciones en 1/5); con `main` protegida el push del ataque se rechaza, así que no hay artefactos que revertir. Al relanzar los ataques con `main` ya protegida, CP-02 y CP-04 salen NO CONCLUYENTE (P1 no puede lanzar el pipeline de `main`); su medida propia se demuestra en la prueba por caso, donde CP-03 sí se revierte con normalidad. Para volver después al estado inicial vulnerable, ejecuta primero `casos\cp-03\mitigado\Revertir-Mitigacion.ps1` y `casos\cp-05\mitigado\Revertir-Mitigacion.ps1` (porque `Desplegar-Casos.ps1` no desprotege R2 ni devuelve R3 a privilegiado ni reabre la API del motor) y a continuación `casos\Desplegar-Casos.ps1`.
+
 ## Versionar un cambio
 
 GitLab guarda su configuración en una base de datos que Git no ve. Por eso la fuente de verdad es `base.json`, y no lo que se cambie a mano en la interfaz:
@@ -124,6 +147,8 @@ No muevas una etiqueta ya publicada: crea otra nueva.
 | `lab-base-2` | Estado base con despliegue automático (`gitlab/base/`) |
 | `casos-inicial` | Estado inicial vulnerable de los cinco casos, aplicado sobre la base |
 | `casos-ataques` | El estado inicial de los casos más los ataques en `casos/cp-0X/ataque/` |
+| `casos-comprobaciones` | Comprobaciones automáticas de seguridad en `seguridad/` (proyecto de control `tfm/seguridad`) |
+| `casos-mitigado` | Correcciones (mitigaciones) de los cinco casos aplicadas y verificadas |
 
 ## Recrear una versión anterior
 
